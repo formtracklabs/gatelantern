@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lines that don&#x27;t do what they seem to</title><style>*{box-sizing:border-box}body{font:16px/1.6 system-ui,sans-serif;margin:0;color:#1c2430;background:#fbfaf7}header{background:#22344f;color:#f6eee2;padding:1rem}header a{color:inherit;text-decoration:none;font-weight:600}main,header div,footer{max-width:46rem;margin:0 auto;padding:0 1rem}main{padding:1.5rem 1rem 3rem}h1{font-size:1.7rem;line-height:1.25;text-wrap:balance}h2{font-size:1.2rem;margin-top:2.4rem}h3{font-size:1rem;margin-bottom:.2rem}pre{padding:.8rem 1rem;overflow-x:auto;background:#fff;border:1px solid #ddd6c8;border-left-width:4px;border-radius:4px;font:14px/1.5 ui-monospace,Consolas,monospace}pre.bad{border-left-color:#b3402e}pre.good{border-left-color:#3b7a4a}p.bad,p.good{margin:1.2rem 0 .3rem;font-size:.9rem}p.bad{color:#9c3424}p.good{color:#2f6a3d}code{background:#efeadf;padding:.1em .3em;border-radius:3px;font-size:.92em}a{color:#1f5fa8}li{margin:.3rem 0}mark{background:#ffe08a;color:#1c2430;padding:0 .2em}footer{font-size:.85rem;color:#5b6472;padding-bottom:2rem}
+@media(prefers-color-scheme:dark){body{color:#e4e2dc;background:#161b24}pre{background:#1d2430;border-color:#39424f}code{background:#28303d}a{color:#8dbcf0}p.bad{color:#f09a8b}p.good{color:#8fcf9f}footer{color:#9aa3b0}}</style></head><body><header><div><a href="index.html">Gatelantern: Security Rules: help</a></div></header><main><h1>Lines that don't do what they seem to</h1>
+<p>These findings are part of Pro.</p>
+<p>Firebase allows a request when <b>any</b> matching line allows it. There is no way to take access away again. A stricter line next to a wider one changes nothing.</p>
+<p class="bad"><b>Marked, GL503</b></p><pre class="bad">match /{document=**} {
+  allow read: if request.auth != null;
+}
+match /payouts/{id} {
+  allow read: if false;
+}</pre>
+<p>Some conditions can't be met by any request.</p>
+<p class="bad"><b>Marked, GL501</b></p><pre class="bad">match /notes/{id} {
+  allow create: if resource.data.owner == request.auth.uid;
+}</pre>
+<p class="good"><b>Better</b></p><pre class="good">match /notes/{id} {
+  allow create: if request.resource.data.owner == request.auth.uid;
+}</pre>
+<p><code>allow write</code> stands for create, update and delete. On delete there is no new document, so a condition on <code>request.resource</code> never lets anyone delete.</p>
+<p class="bad"><b>Marked, GL502</b></p><pre class="bad">match /notes/{id} {
+  allow write: if request.resource.data.owner == request.auth.uid;
+}</pre>
+<p class="good"><b>Better</b></p><pre class="good">match /notes/{id} {
+  allow create, update: if request.resource.data.owner == request.auth.uid;
+  allow delete: if resource.data.owner == request.auth.uid;
+}</pre><h2>Findings on this page</h2><h3><a name="GL501" id="GL501">GL501</a>: This can never be allowed (Pro)</h3><p>No request can make this condition true, so the line gives nobody access.</p><h3><a name="GL502" id="GL502">GL502</a>: Never allowed for one of the operations (Pro)</h3><p>The condition uses something that this operation doesn't have. On delete, request.resource is empty. On create, resource is empty. On get and list, request.resource doesn't exist.</p><h3><a name="GL503" id="GL503">GL503</a>: Another line already allows this (Pro)</h3><p>Firebase allows a request when any matching line allows it. A stricter line can't take away what a wider one gives.</p><h3><a name="GL504" id="GL504">GL504</a>: Too many documents looked up (Pro)</h3><p>One request may look up at most 10 other documents with get() and exists(). After that the condition fails.</p>
+</main><footer>Firebase, Firestore and Google are trademarks of Google LLC. Gatelantern is made by Verifeed Studio and is not affiliated with or endorsed by Google. <a href="licence.html">Licence</a> · <a href="privacy.html">Privacy</a> · <a href="security.html">Security</a></footer></body></html>
